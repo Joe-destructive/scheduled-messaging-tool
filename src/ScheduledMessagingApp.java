@@ -5,13 +5,6 @@ import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 
-/**
- * The window of the Scheduled Messaging Tool (Java Swing).
- *
- * Top: a form to write a message and choose when it is sent.
- * Middle: a table of all scheduled messages with their status.
- * Bottom: a log that shows each message at the moment it is "sent".
- */
 public class ScheduledMessagingApp extends JFrame {
 
     private static final DateTimeFormatter TIME_FORMAT = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
@@ -28,8 +21,6 @@ public class ScheduledMessagingApp extends JFrame {
     };
     private final JTable table = new JTable(tableModel);
 
-    // The scheduler calls log() when a message is due. Swing screens must only be changed
-    // from the Swing thread, so we hand the update over with invokeLater.
     private final MessageScheduler scheduler = new MessageScheduler(message ->
             SwingUtilities.invokeLater(() -> {
                 log("SENT to " + message.getRecipient() + ": " + message.getText());
@@ -46,14 +37,12 @@ public class ScheduledMessagingApp extends JFrame {
         add(buildTable(), BorderLayout.CENTER);
         add(buildLog(), BorderLayout.SOUTH);
 
-        // Default send time: one minute from now, so a first try works straight away.
         timeField.setText(LocalDateTime.now().plusMinutes(1).withNano(0).format(TIME_FORMAT));
 
         setSize(760, 600);
         setLocationRelativeTo(null);
     }
 
-    /** The input form. */
     private JPanel buildForm() {
         JPanel form = new JPanel(new GridBagLayout());
         form.setBorder(BorderFactory.createTitledBorder("New message"));
@@ -105,14 +94,13 @@ public class ScheduledMessagingApp extends JFrame {
         return pane;
     }
 
-    /** Called when the Schedule button is pressed. */
     private void onSchedule() {
         try {
             LocalDateTime sendAt = LocalDateTime.parse(timeField.getText().trim(), TIME_FORMAT);
             Message m = scheduler.schedule(recipientField.getText(), messageArea.getText(), sendAt);
             log("Scheduled #" + m.getId() + " for " + m.getSendAtText() + " to " + m.getRecipient());
             statusLabel.setText("Scheduled message #" + m.getId());
-            // Clear the form so the next message starts fresh.
+
             recipientField.setText("");
             messageArea.setText("");
             timeField.setText(LocalDateTime.now().plusMinutes(1).withNano(0).format(TIME_FORMAT));
@@ -120,11 +108,10 @@ public class ScheduledMessagingApp extends JFrame {
         } catch (DateTimeParseException ex) {
             statusLabel.setText("Time format must be yyyy-MM-dd HH:mm:ss");
         } catch (IllegalArgumentException ex) {
-            statusLabel.setText(ex.getMessage()); // empty field or time in the past
+            statusLabel.setText(ex.getMessage());
         }
     }
 
-    /** Called when Cancel selected is pressed. */
     private void onCancel() {
         int row = table.getSelectedRow();
         if (row < 0) {
@@ -141,7 +128,6 @@ public class ScheduledMessagingApp extends JFrame {
         refreshTable();
     }
 
-    /** Rebuild the table from the scheduler's list. */
     private void refreshTable() {
         tableModel.setRowCount(0);
         for (Message m : scheduler.getMessages()) {
@@ -151,7 +137,7 @@ public class ScheduledMessagingApp extends JFrame {
 
     private void log(String line) {
         logArea.append("[" + LocalDateTime.now().format(CLOCK) + "] " + line + "\n");
-        logArea.setCaretPosition(logArea.getDocument().getLength()); // keep the newest line visible
+        logArea.setCaretPosition(logArea.getDocument().getLength());
     }
 
     @Override public void dispose() {
